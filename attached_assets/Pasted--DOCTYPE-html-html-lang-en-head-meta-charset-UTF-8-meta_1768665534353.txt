@@ -1,0 +1,651 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Battle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+        }
+        #game-container {
+            display: none;
+        }
+        #game-container.active {
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .status-bar {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            width: fit-content;
+            pointer-events: auto;
+        }
+        #message-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 10, 30, 0.95);
+            padding: 2.5rem;
+            border-radius: 1rem;
+            text-align: center;
+            display: none;
+            border: 2px solid #4f46e5;
+            pointer-events: auto;
+            z-index: 50;
+            max-width: 500px;
+            width: 90%;
+        }
+        #start-menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #001a4d 0%, #000 50%, #1a0033 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: white;
+        }
+        .start-menu.hidden {
+            display: none;
+        }
+        .menu-stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+        }
+        .menu-content {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+        }
+        .menu-title {
+            font-size: 4rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 20px #3b82f6, 0 0 40px #3b82f6;
+            letter-spacing: 3px;
+        }
+        .menu-subtitle {
+            font-size: 1.25rem;
+            margin-bottom: 3rem;
+            color: #60a5fa;
+            letter-spacing: 2px;
+        }
+        .play-btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: 2px solid #60a5fa;
+            color: white;
+            padding: 1rem 3rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+            letter-spacing: 2px;
+        }
+        .play-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(59, 130, 246, 0.8);
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        }
+        .play-btn:active {
+            transform: scale(0.95);
+        }
+        .again-btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: 2px solid #60a5fa;
+            color: white;
+            px-8 py-3;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        .again-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(59, 130, 246, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-menu">
+        <canvas id="menu-stars"></canvas>
+        <div class="menu-content">
+            <div class="menu-title">⚔ SPACE BATTLE ⚔</div>
+            <div class="menu-subtitle">DEFEAT THE ENEMY AI</div>
+            <button class="play-btn" onclick="startGame()">PLAY</button>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <div id="ui-layer">
+            <div class="flex justify-between items-start">
+                <div class="status-bar">
+                    <div class="text-xs uppercase tracking-widest mb-1">Player</div>
+                    <div class="w-48 h-3 bg-gray-800 rounded-full overflow-hidden">
+                        <div id="player-health-bar" class="h-full bg-blue-500 transition-all duration-300" style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <div class="status-bar text-right">
+                    <div class="text-xs uppercase tracking-widest mb-1 text-red-400">Enemy AI</div>
+                    <div class="w-48 h-3 bg-gray-800 rounded-full overflow-hidden ml-auto">
+                        <div id="ai-health-bar" class="h-full bg-red-600 transition-all duration-300" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="message-overlay">
+            <h2 id="result-title" class="text-4xl font-bold mb-4"></h2>
+            <div id="result-text" class="text-sm text-gray-300 mb-6 italic leading-relaxed min-h-[60px]"></div>
+            <div class="flex flex-col gap-2">
+                <button onclick="playAgain()" class="again-btn px-8 py-3 text-white">PLAY AGAIN</button>
+                <button onclick="backToMenu()" class="bg-gray-700 hover:bg-gray-600 text-white px-8 py-3 rounded-lg font-bold transition-colors">MAIN MENU</button>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const playerHealthEl = document.getElementById('player-health-bar');
+        const aiHealthEl = document.getElementById('ai-health-bar');
+        const overlay = document.getElementById('message-overlay');
+        const resultTitle = document.getElementById('result-title');
+        const resultText = document.getElementById('result-text');
+        const gameContainer = document.getElementById('game-container');
+        const startMenu = document.getElementById('start-menu');
+
+        let width, height;
+        let animationFrame;
+        let isGameOver = false;
+        let audioCtx = null;
+        let startTime = Date.now();
+
+        const gameState = {
+            player: {
+                x: 0,
+                y: 0,
+                radius: 20,
+                health: 300,
+                maxHealth: 300,
+                color: '#3b82f6',
+                speed: 6,
+                shotsFired: 0,
+                hitsLanded: 0,
+                lastMoveTime: 0,
+                lastX: 0,
+                lastY: 0,
+                isCamping: false
+            },
+            ai: {
+                x: 0,
+                y: 0,
+                radius: 25,
+                health: 300,
+                maxHealth: 300,
+                color: '#dc2626',
+                speed: 3.5,
+                baseSpeed: 3.5,
+                lastShot: 0,
+                shotDelay: 1200,
+                baseShotDelay: 1200,
+                bulletSpeed: 9,
+                baseBulletSpeed: 9,
+                level: 1,
+                burstMode: false,
+                burstTimer: 0
+            },
+            playerBullets: [],
+            aiBullets: [], 
+            particles: [],
+            stars: [],
+            keys: {}
+        };
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            switch(type) {
+                case 'playerFire':
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                    break;
+                case 'aiFire':
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(50, now + 0.15);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                    break;
+                case 'playerHit':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(80, now);
+                    osc.frequency.linearRampToValueAtTime(40, now + 0.2);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                    break;
+                case 'aiHit':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1200, now);
+                    osc.frequency.exponentialRampToValueAtTime(400, now + 0.1);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                    break;
+            }
+        }
+
+        function startGame() {
+            startMenu.style.display = 'none';
+            gameContainer.classList.add('active');
+            init();
+        }
+
+        function playAgain() {
+            resetGame();
+            overlay.style.display = 'none';
+        }
+
+        function backToMenu() {
+            cancelAnimationFrame(animationFrame);
+            gameContainer.classList.remove('active');
+            startMenu.style.display = 'flex';
+            resetGameState();
+        }
+
+        function setKey(key, value) {
+            initAudio();
+            gameState.keys[key] = value;
+        }
+
+        function init() {
+            resize();
+            createStars();
+            gameState.player.x = width * 0.15;
+            gameState.player.y = height / 2;
+            gameState.player.lastX = gameState.player.x;
+            gameState.player.lastY = gameState.player.y;
+            gameState.ai.x = width * 0.85;
+            gameState.ai.y = height / 2;
+            startTime = Date.now();
+            
+            window.addEventListener('keydown', e => {
+                initAudio();
+                
+                if (['PageUp', 'PageDown', ' '].includes(e.key)) {
+                    e.preventDefault();
+                }
+
+                gameState.keys[e.key] = true;
+                if (e.code === 'Space') playerShoot();
+            });
+            
+            window.addEventListener('keyup', e => {
+                gameState.keys[e.key] = false;
+            });
+
+            window.addEventListener('resize', resize);
+            gameLoop();
+        }
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        function createStars() {
+            gameState.stars = [];
+            for (let i = 0; i < 200; i++) {
+                gameState.stars.push({ x: Math.random() * width, y: Math.random() * height, size: Math.random() * 2, speed: Math.random() * 0.5 + 0.1 });
+            }
+        }
+
+        function createExplosion(x, y, color, size = 1) {
+            for (let i = 0; i < 8 * size; i++) {
+                gameState.particles.push({ x, y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, life: 1.0, color: color, size: Math.random() * 2 + 1 });
+            }
+        }
+
+        function playerShoot() {
+            if (isGameOver) return;
+            playSound('playerFire');
+            gameState.player.shotsFired++;
+            gameState.playerBullets.push({ x: gameState.player.x + 25, y: gameState.player.y, vx: 14, vy: 0, radius: 5 });
+        }
+
+        function aiShoot() {
+            const now = Date.now();
+            
+            if (!gameState.ai.burstMode && Math.random() < 0.01) {
+                gameState.ai.burstMode = true;
+                gameState.ai.burstTimer = now + 1500;
+            }
+
+            if (gameState.ai.burstMode && now > gameState.ai.burstTimer) {
+                gameState.ai.burstMode = false;
+            }
+
+            const currentDelay = gameState.ai.burstMode ? 150 : gameState.ai.shotDelay;
+
+            if (now - gameState.ai.lastShot > currentDelay) {
+                const dx = gameState.player.x - gameState.ai.x;
+                const dy = gameState.player.y - gameState.ai.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                
+                let vx, vy, gravity = 0;
+
+                // If player is camping, use ballistic trajectory
+                if (gameState.player.isCamping) {
+                    vx = -10;
+                    const travelTime = Math.abs(dx / vx);
+                    vy = (dy / travelTime) - (0.5 * 0.25 * travelTime);
+                    gravity = 0.25;
+                } else {
+                    vx = (dx / dist) * gameState.ai.bulletSpeed;
+                    vy = (dy / dist) * gameState.ai.bulletSpeed;
+                }
+
+                playSound('aiFire');
+                gameState.aiBullets.push({
+                    x: gameState.ai.x - 30,
+                    y: gameState.ai.y,
+                    vx: vx,
+                    vy: vy,
+                    gravity: gravity,
+                    radius: 10
+                });
+                gameState.ai.lastShot = now;
+            }
+        }
+
+        function update() {
+            if (isGameOver) return;
+
+            const playTimeSeconds = (Date.now() - startTime) / 1000;
+            gameState.ai.level = Math.floor(playTimeSeconds / 12) + 1;
+            
+            gameState.ai.shotDelay = Math.max(400, gameState.ai.baseShotDelay - (gameState.ai.level * 50));
+            gameState.ai.bulletSpeed = gameState.ai.baseBulletSpeed + (gameState.ai.level * 0.4);
+            gameState.ai.speed = gameState.ai.baseSpeed + (gameState.ai.level * 0.2);
+
+            let moved = false;
+            if (gameState.keys['ArrowUp'] || gameState.keys['w'] || gameState.keys['PageUp']) { 
+                gameState.player.y -= gameState.player.speed;
+                moved = true;
+            }
+            if (gameState.keys['ArrowDown'] || gameState.keys['s'] || gameState.keys['PageDown']) { 
+                gameState.player.y += gameState.player.speed;
+                moved = true;
+            }
+            if (gameState.keys['ArrowLeft'] || gameState.keys['a']) { 
+                gameState.player.x -= gameState.player.speed;
+                moved = true;
+            }
+            if (gameState.keys['ArrowRight'] || gameState.keys['d']) { 
+                gameState.player.x += gameState.player.speed;
+                moved = true;
+            }
+
+            const now = Date.now();
+            if (moved) {
+                gameState.player.lastMoveTime = now;
+            }
+            
+            if (now - gameState.player.lastMoveTime > 1500) {
+                gameState.player.isCamping = true;
+            } else {
+                gameState.player.isCamping = false;
+            }
+
+            gameState.player.x = Math.max(gameState.player.radius, Math.min(width * 0.45, gameState.player.x));
+            gameState.player.y = Math.max(gameState.player.radius, Math.min(height - gameState.player.radius, gameState.player.y));
+
+            const dy = gameState.player.y - gameState.ai.y;
+            gameState.ai.y += Math.sign(dy) * Math.min(Math.abs(dy), gameState.ai.speed);
+            gameState.ai.x = (width * 0.85) + Math.sin(Date.now() / 1500) * 40;
+
+            aiShoot();
+
+            for (let i = gameState.playerBullets.length - 1; i >= 0; i--) {
+                for (let j = gameState.aiBullets.length - 1; j >= 0; j--) {
+                    const pb = gameState.playerBullets[i];
+                    const ab = gameState.aiBullets[j];
+                    if (!pb || !ab) continue;
+                    if (Math.hypot(pb.x - ab.x, pb.y - ab.y) < pb.radius + ab.radius) {
+                        createExplosion(pb.x, pb.y, '#ffffff', 0.5);
+                        gameState.playerBullets.splice(i, 1);
+                        gameState.aiBullets.splice(j, 1);
+                        break;
+                    }
+                }
+            }
+
+            gameState.playerBullets.forEach((b, i) => {
+                b.x += b.vx;
+                if (Math.hypot(b.x - gameState.ai.x, b.y - gameState.ai.y) < gameState.ai.radius + 10) {
+                    playSound('aiHit');
+                    gameState.ai.health -= 2;
+                    gameState.player.hitsLanded++;
+                    aiHealthEl.style.width = Math.max(0, (gameState.ai.health / gameState.ai.maxHealth) * 100) + '%';
+                    createExplosion(b.x, b.y, '#f87171', 1.5);
+                    gameState.playerBullets.splice(i, 1);
+                    checkGameOver();
+                }
+            });
+
+            gameState.aiBullets.forEach((b, i) => {
+                b.x += b.vx;
+                if (b.gravity) b.vy += b.gravity;
+                b.y += b.vy;
+                if (Math.hypot(b.x - gameState.player.x, b.y - gameState.player.y) < gameState.player.radius + 10) {
+                    playSound('playerHit');
+                    gameState.player.health -= 2;
+                    playerHealthEl.style.width = Math.max(0, (gameState.player.health / gameState.player.maxHealth) * 100) + '%';
+                    createExplosion(b.x, b.y, '#60a5fa', 1.5);
+                    gameState.aiBullets.splice(i, 1);
+                    checkGameOver();
+                }
+            });
+
+            gameState.playerBullets = gameState.playerBullets.filter(b => b.x < width);
+            gameState.aiBullets = gameState.aiBullets.filter(b => b.x > 0 && b.y > 0 && b.y < height);
+            gameState.particles.forEach((p, i) => { p.x += p.vx; p.y += p.vy; p.life -= 0.025; if (p.life <= 0) gameState.particles.splice(i, 1); });
+            gameState.stars.forEach(s => { s.x -= s.speed; if (s.x < 0) s.x = width; });
+        }
+
+        function checkGameOver() {
+            if (gameState.player.health <= 0) endGame("DEFEAT", "Your ship was destroyed.");
+            if (gameState.ai.health <= 0) endGame("VICTORY", "Enemy AI defeated!");
+        }
+
+        function endGame(title, text) {
+            isGameOver = true;
+            resultTitle.innerText = title;
+            resultText.innerText = text;
+            overlay.style.display = 'block';
+        }
+
+        function resetGameState() {
+            gameState.player.health = 300;
+            gameState.ai.health = 300;
+            gameState.playerBullets = [];
+            gameState.aiBullets = [];
+            gameState.ai.level = 1;
+            gameState.ai.burstMode = false;
+            gameState.particles = [];
+            isGameOver = false;
+        }
+
+        function resetGame() {
+            resetGameState();
+            startTime = Date.now();
+            playerHealthEl.style.width = '100%';
+            aiHealthEl.style.width = '100%';
+        }
+
+        function draw() {
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = 'white';
+            gameState.stars.forEach(s => { ctx.globalAlpha = s.speed; ctx.fillRect(s.x, s.y, s.size, s.size); });
+            ctx.globalAlpha = 1;
+
+            // Draw Player - Human Head
+            ctx.save();
+            ctx.translate(gameState.player.x, gameState.player.y);
+            ctx.fillStyle = gameState.player.color;
+            ctx.shadowBlur = 15; ctx.shadowColor = gameState.player.color;
+            
+            // Head
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Eyes
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(-7, -5, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(7, -5, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Pupils
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-7, -5, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(7, -5, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Mouth
+            ctx.strokeStyle = gameState.player.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 5, 5, 0, Math.PI);
+            ctx.stroke();
+            
+            ctx.restore();
+
+            // Draw AI - Robot Head
+            ctx.save();
+            ctx.translate(gameState.ai.x, gameState.ai.y);
+            ctx.fillStyle = gameState.ai.color;
+            ctx.shadowBlur = gameState.ai.burstMode ? 40 : 20; 
+            ctx.shadowColor = gameState.ai.color;
+            
+            // Robot head box
+            ctx.fillRect(-18, -20, 36, 40);
+            
+            // Eyes - glowing rectangles
+            ctx.fillStyle = '#ffff00';
+            ctx.fillRect(-12, -12, 8, 8);
+            ctx.fillRect(4, -12, 8, 8);
+            
+            // Eye glow
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ffff00';
+            ctx.fillRect(-12, -12, 8, 8);
+            ctx.fillRect(4, -12, 8, 8);
+            
+            // Antenna
+            ctx.strokeStyle = gameState.ai.color;
+            ctx.lineWidth = 2;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = gameState.ai.color;
+            ctx.beginPath();
+            ctx.moveTo(-8, -20);
+            ctx.lineTo(-8, -32);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(8, -20);
+            ctx.lineTo(8, -32);
+            ctx.stroke();
+            
+            // Mouth - digital grid
+            ctx.fillStyle = gameState.ai.color;
+            for (let i = -8; i < 8; i += 4) {
+                for (let j = 8; j < 15; j += 3) {
+                    ctx.fillRect(i, j, 2, 2);
+                }
+            }
+            
+            ctx.restore();
+
+            ctx.shadowBlur = 10; ctx.shadowColor = '#60a5fa'; ctx.fillStyle = '#60a5fa';
+            gameState.playerBullets.forEach(b => ctx.fillRect(b.x - 9, b.y - 2, 18, 4));
+
+            ctx.shadowBlur = 0; ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
+            gameState.aiBullets.forEach(b => ctx.fillText(Math.random() > 0.5 ? "1" : "0", b.x, b.y + 6));
+
+            gameState.particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); });
+            ctx.globalAlpha = 1;
+        }
+
+        function gameLoop() { update(); draw(); animationFrame = requestAnimationFrame(gameLoop); }
+    </script>
+</body>
+</html>
