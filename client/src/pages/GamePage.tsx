@@ -92,6 +92,53 @@ export default function GamePage() {
         className="block w-full h-full touch-none"
       />
 
+      {/* Mobile Controls */}
+      {view === 'GAME' && (
+        <div className="absolute inset-0 pointer-events-none z-30 flex items-end justify-between p-8 md:hidden">
+          {/* Joystick Area */}
+          <div 
+            className="w-32 h-32 rounded-full bg-white/5 border border-white/10 flex items-center justify-center pointer-events-auto active:bg-white/10 transition-colors"
+            onTouchMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const touch = e.touches[0];
+              const centerX = rect.left + rect.width / 2;
+              const centerY = rect.top + rect.height / 2;
+              const dx = (touch.clientX - centerX) / (rect.width / 2);
+              const dy = (touch.clientY - centerY) / (rect.height / 2);
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              const finalDx = dist > 1 ? dx / dist : dx;
+              const finalDy = dist > 1 ? dy / dist : dy;
+              
+              if (engineRef.current) {
+                engineRef.current.state.mobileInput.moveX = finalDx;
+                engineRef.current.state.mobileInput.moveY = finalDy;
+              }
+            }}
+            onTouchEnd={() => {
+              if (engineRef.current) {
+                engineRef.current.state.mobileInput.moveX = 0;
+                engineRef.current.state.mobileInput.moveY = 0;
+              }
+            }}
+          >
+            <div className="w-12 h-12 rounded-full bg-primary/50 blur-sm" />
+          </div>
+
+          {/* Shoot Button */}
+          <div 
+            className="w-20 h-20 rounded-full bg-red-500/20 border border-red-500/40 flex items-center justify-center pointer-events-auto active:bg-red-500/40 transition-colors"
+            onTouchStart={() => {
+              if (engineRef.current) engineRef.current.state.mobileInput.isShooting = true;
+            }}
+            onTouchEnd={() => {
+              if (engineRef.current) engineRef.current.state.mobileInput.isShooting = false;
+            }}
+          >
+            <span className="text-white font-bold text-xs uppercase tracking-tighter">FIRE</span>
+          </div>
+        </div>
+      )}
+
       {/* Overlays */}
       {view === 'START' && (
         <StartScreen 

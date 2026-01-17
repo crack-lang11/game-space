@@ -24,6 +24,11 @@ export interface GameState {
   stars: Star[];
   keys: Record<string, boolean>;
   isGameOver: boolean;
+  mobileInput: {
+    moveX: number;
+    moveY: number;
+    isShooting: boolean;
+  };
 }
 
 interface Bullet {
@@ -97,7 +102,12 @@ export class GameEngine {
       particles: [],
       stars: [],
       keys: {},
-      isGameOver: false
+      isGameOver: false,
+      mobileInput: {
+        moveX: 0,
+        moveY: 0,
+        isShooting: false,
+      },
     };
   }
 
@@ -170,6 +180,14 @@ export class GameEngine {
 
   playerShoot() {
     if (this.state.isGameOver) return;
+    
+    // Throttle shooting for mobile/burst input
+    const now = Date.now();
+    if (this.state.mobileInput.isShooting && now - (this.state.player as any).lastShotTime < 200) {
+      return;
+    }
+    (this.state.player as any).lastShotTime = now;
+
     playSound('playerFire');
     this.state.player.shotsFired++;
     this.state.playerBullets.push({
@@ -235,11 +253,24 @@ export class GameEngine {
     let moved = false;
     const speed = this.state.player.speed;
     const keys = this.state.keys;
+    const mobile = this.state.mobileInput;
     
+    // Keyboard input
     if (keys['ArrowUp'] || keys['w']) { this.state.player.y -= speed; moved = true; }
     if (keys['ArrowDown'] || keys['s']) { this.state.player.y += speed; moved = true; }
     if (keys['ArrowLeft'] || keys['a']) { this.state.player.x -= speed; moved = true; }
     if (keys['ArrowRight'] || keys['d']) { this.state.player.x += speed; moved = true; }
+
+    // Mobile input (Joystick)
+    if (Math.abs(mobile.moveX) > 0.1 || Math.abs(mobile.moveY) > 0.1) {
+      this.state.player.x += mobile.moveX * speed;
+      this.state.player.y += mobile.moveY * speed;
+      moved = true;
+    }
+
+    if (mobile.isShooting) {
+      this.playerShoot();
+    }
 
     if (moved) this.state.player.lastMoveTime = now;
     this.state.player.isCamping = (now - this.state.player.lastMoveTime > 1500);
