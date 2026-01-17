@@ -243,11 +243,11 @@ export class GameEngine {
     const now = Date.now();
     const playTimeSeconds = (now - this.startTime) / 1000;
     
-    // Level scaling
-    this.state.ai.level = Math.floor(playTimeSeconds / 12) + 1;
-    this.state.ai.shotDelay = Math.max(400, this.state.ai.baseShotDelay - (this.state.ai.level * 50));
-    this.state.ai.bulletSpeed = this.state.ai.baseBulletSpeed + (this.state.ai.level * 0.4);
-    this.state.ai.speed = this.state.ai.baseSpeed + (this.state.ai.level * 0.2);
+    // Level scaling - more aggressive
+    this.state.ai.level = Math.floor(playTimeSeconds / 10) + 1;
+    this.state.ai.shotDelay = Math.max(200, this.state.ai.baseShotDelay - (this.state.ai.level * 85));
+    this.state.ai.bulletSpeed = this.state.ai.baseBulletSpeed + (this.state.ai.level * 1.2);
+    this.state.ai.speed = this.state.ai.baseSpeed + (this.state.ai.level * 0.5);
 
     // Player Movement
     let moved = false;
